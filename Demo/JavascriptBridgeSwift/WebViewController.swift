@@ -61,7 +61,7 @@ class WebViewController: UIViewController {
                 print("Javascript console.log give native is nil!")
                 return
             }
-            print("Next line is Javascript console.log----->>>>>>>")
+//            print("Next line is Javascript console.log----->>>>>>>")
             print(jsConsoleLog)
         }
         // This register for javascript call

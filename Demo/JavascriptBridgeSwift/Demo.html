@@ -7,6 +7,193 @@
     <div id="SDBridge"> web content </div>
     <script>
            console.log("Javascript: Hello World.");
+           
+           // ========== 测试 hookConsole() 功能 ==========
+           console.log("========== 开始测试 console.log 拦截功能 ==========");
+           
+           // 1. 测试基本类型
+           console.log("1. 基本类型测试:");
+           console.log("字符串:", "Hello World");
+           console.log("数字:", 123, 456.789);
+           console.log("布尔值:", true, false);
+           console.log("null:", null);
+           console.log("undefined:", undefined);
+           
+           // 2. 测试对象
+           console.log("2. 对象测试:");
+           const simpleObj = { name: "John", age: 30 };
+           console.log("简单对象:", simpleObj);
+           
+           const nestedObj = {
+               user: {
+                   name: "Alice",
+                   address: {
+                       city: "Beijing",
+                       country: "China"
+                   }
+               },
+               tags: ["developer", "ios"]
+           };
+           console.log("嵌套对象:", nestedObj);
+           
+           // 3. 测试数组
+           console.log("3. 数组测试:");
+           console.log("空数组:", []);
+           console.log("数字数组:", [1, 2, 3, 4, 5]);
+           console.log("混合数组:", [1, "hello", true, null, { key: "value" }]);
+           console.log("嵌套数组:", [[1, 2], [3, 4], [5, 6]]);
+           console.log("大数组（测试限制）:", new Array(105).fill(0).map((_, i) => i));
+           
+           // 4. 测试 Error 对象
+           console.log("4. Error 对象测试:");
+           try {
+               throw new Error("普通错误");
+           } catch (e) {
+               console.log("Error:", e);
+           }
+           
+           try {
+               throw new TypeError("类型错误");
+           } catch (e) {
+               console.log("TypeError:", e);
+           }
+           
+           try {
+               throw new ReferenceError("引用错误");
+           } catch (e) {
+               console.log("ReferenceError:", e);
+           }
+           
+           const customError = new Error("自定义错误");
+           customError.code = 404;
+           customError.details = { reason: "Not Found" };
+           console.log("带额外属性的Error:", customError);
+           
+           // 5. 测试 Date 对象
+           console.log("5. Date 对象测试:");
+           console.log("当前时间:", new Date());
+           console.log("指定时间:", new Date("2024-01-01"));
+           console.log("时间戳:", new Date(1704067200000));
+           
+           // 6. 测试 Promise
+           console.log("6. Promise 测试:");
+           console.log("Promise对象:", Promise.resolve("test"));
+           console.log("Pending Promise:", new Promise(() => {}));
+           
+           // 7. 测试 Function
+           console.log("7. Function 测试:");
+           function namedFunction(a, b) {
+               return a + b;
+           }
+           const anonymousFunction = function(x) { return x * 2; };
+           const arrowFunction = (x) => x * 3;
+           console.log("命名函数:", namedFunction);
+           console.log("匿名函数:", anonymousFunction);
+           console.log("箭头函数:", arrowFunction);
+           
+           // 8. 测试 RegExp
+           console.log("8. RegExp 测试:");
+           console.log("正则表达式:", /test/gi);
+           console.log("复杂正则:", /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/);
+           
+           // 9. 测试 Set 和 Map（ES6+）
+           console.log("9. Set 和 Map 测试:");
+           const mySet = new Set([1, 2, 3, 4, 5, "hello"]);
+           console.log("Set:", mySet);
+           
+           const myMap = new Map([
+               ["name", "Bob"],
+               ["age", 25],
+               [1, "number key"]
+           ]);
+           console.log("Map:", myMap);
+           
+           // 10. 测试多个参数
+           console.log("10. 多个参数测试:");
+           console.log("参数1", "参数2", "参数3", { data: "test" }, [1, 2, 3]);
+           console.log("混合参数:", 123, "string", true, null, { key: "value" });
+           
+           // 11. 测试特殊字符和边界情况
+           console.log("11. 特殊字符和边界情况测试:");
+           console.log("包含引号的字符串:", 'He said "Hello"');
+           console.log("包含换行符:", "Line 1\nLine 2\nLine 3");
+           console.log("包含转义字符:", "Tab:\tNewline:\nQuote:\"");
+           console.log("中文字符:", "你好世界");
+           console.log("Emoji:", "😀 😃 😄 😁");
+           console.log("空字符串:", "");
+           console.log("空格:", "   ");
+           
+           // 12. 测试循环引用（应显示 [Circular]）
+           console.log("12. 循环引用测试:");
+           const circularObj = { name: "Circular" };
+           circularObj.self = circularObj;
+           circularObj.ref = { parent: circularObj };
+           console.log("循环引用对象:", circularObj);
+           
+           const circularArray = [1, 2];
+           circularArray.push(circularArray);
+           console.log("循环引用数组:", circularArray);
+           
+           // 13. 测试 DOM 元素（如果在浏览器环境）
+           console.log("13. DOM 元素测试:");
+           console.log("Body元素:", document.body);
+           console.log("Div元素:", document.getElementById("SDBridge"));
+           
+           // 14. 测试复杂嵌套结构
+           console.log("14. 复杂嵌套结构测试:");
+           const complexObj = {
+               users: [
+                   { id: 1, name: "User1", tags: ["admin", "developer"] },
+                   { id: 2, name: "User2", tags: ["user"] }
+               ],
+               metadata: {
+                   created: new Date(),
+                   version: "1.0.0",
+                   settings: {
+                       theme: "dark",
+                       language: "zh-CN"
+                   }
+               },
+               errors: [
+                   new Error("Error 1"),
+                   new TypeError("Type Error")
+               ]
+           };
+           console.log("复杂嵌套对象:", complexObj);
+           
+           // 15. 测试大对象（测试长度限制）
+           console.log("15. 大对象测试（测试截断）:");
+           const largeObj = {};
+           for (let i = 0; i < 150; i++) {
+               largeObj["key" + i] = "value" + i + " with some text to make it longer";
+           }
+           console.log("大对象（超过100个键）:", largeObj);
+           
+           // 16. 测试特殊对象属性
+           console.log("16. 特殊对象属性测试:");
+           const specialObj = {
+               normalProp: "normal",
+               nullProp: null,
+               undefinedProp: undefined,
+               functionProp: function() { return "test"; },
+               dateProp: new Date(),
+               errorProp: new Error("embedded error"),
+               arrayProp: [1, 2, 3],
+               objectProp: { nested: "value" }
+           };
+           console.log("包含特殊属性的对象:", specialObj);
+           
+           // 17. 测试边界值
+           console.log("17. 边界值测试:");
+           console.log("Number.MAX_VALUE:", Number.MAX_VALUE);
+           console.log("Number.MIN_VALUE:", Number.MIN_VALUE);
+           console.log("Infinity:", Infinity);
+           console.log("-Infinity:", -Infinity);
+           console.log("NaN:", NaN);
+           
+           console.log("========== console.log 拦截功能测试完成 ==========");
+           // ========== 测试结束 ==========
+           
            const bridge = window.WebViewJavascriptBridge;
            // JS tries to call the native method to judge whether it has been loaded successfully and let itself know whether its user is in android app or IOS app
            bridge.callHandler('DeviceLoadJavascriptSuccess', {key: 'JSValue'}, function(response) {
