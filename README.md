@@ -11,12 +11,6 @@
 If your h5 partner confused about how to deal with iOS and Android.
 [This Demo maybe help](https://github.com/SDBridge/TypeScriptDemo).
 
-[YouTube video is here](https://www.youtube.com/channel/UCejg0KqpAvoEem4v5y1QbpA/videos).
-
-[视频接入教程和常见问题都在这里（遇到问题一定要看哦😯 ）](https://search.bilibili.com/all?vt=57847329&keyword=SDBridgeSwift&from_source=webtop_search).
-
-
-
 ### Swift Package Manager
 The Swift Package Manager is a tool for automating the distribution of Swift code and is integrated into the swift compiler.
 
@@ -38,112 +32,111 @@ Drag the `WebViewJavascriptBridge` folder into your project.
 
 In the dialog that appears, uncheck "Copy items into destination group's folder" and select "Create groups for any folders".
 
-Usage
------
+## Usage
 
-```Swift
-var bridge: WebViewJavascriptBridge!
-```
-1) Instantiate bridge with a WKWebView:
-```Swift
-func setupView() {
-        title = "WebViewController"
-        view.backgroundColor = .white
-        view.addSubview(webView)
-        bridge = WebViewJavascriptBridge(webView: webView, isHookConsole: true)
-        
-        // This can get javascript console.log / info / warn / error
+Keep a strong reference to the bridge, and create it **before** loading the page.
+
+```swift
+import WebKit
+import SDBridgeSwift
+
+final class WebViewController: UIViewController {
+    private var bridge: WebViewJavascriptBridge?
+    private let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        setupBridge()
+        loadDemoPage()
+    }
+
+    private func setupBridge() {
+        #if DEBUG
+        let hookConsole = true
+        #else
+        let hookConsole = false
+        #endif
+
+        let bridge = WebViewJavascriptBridge(webView: webView, isHookConsole: hookConsole)
+        self.bridge = bridge
+
+        // Native receives JS console.log / info / warn / error.
+        // `level` is "log", "info", "warn" or "error".
         bridge.consolePipeClosure = { level, message in
             print("[\(level)] \(message)")
         }
-        // This register for javascript call
-        bridge.register(handlerName: "DeviceLoadJavascriptSuccess") { (parameters, callback) in
-            let data = ["result":"iOS"]
-            callback?(data)
+
+        // JS calls this handler through bridge.callHandler(...)
+        bridge.register(handlerName: "DeviceLoadJavascriptSuccess") { _, callback in
+            callback?(["result": "iOS"]) // use "macOS" in a Mac app
         }
-        let fileURL = URL.init(fileURLWithPath: Bundle.main.path(forResource: "Demo", ofType: "html")!)
-        let request = URLRequest.init(url: fileURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15.0)
-        webView.navigationDelegate = self;
-        // Loading html in local ，This way maybe meet cross domain. So You should not forget to set
-        // webView.configuration.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
-        // If you loading remote web server,That can be ignored.
-        webView.load(request)
-        view.addSubview(callJavascriptBtn)
-        view.addSubview(callJSAsyncBtn)
     }
-```
 
-2)  In Swift, and call a Javascript Sync function:
-
-```Swift
-  @objc func callSyncFunction(_ sender:UIButton){
-    let data = ["iOSKey": "iOSValue"]
-    bridge.call(handlerName: "GetToken", data: data) { responseData in
-        guard let res = responseData else {
-            print("Javascript console.log give native is nil!")
+    private func loadDemoPage() {
+        guard let fileURL = Bundle.main.url(forResource: "Demo", withExtension: "html") else {
             return
         }
-        print(res)
+        webView.loadFileURL(fileURL, allowingReadAccessTo: fileURL.deletingLastPathComponent())
     }
-    }
+}
 ```
-3) In Swift, and call a Javascript Async function:
-```Swift
-  @objc func callJSAsyncFunction(_ sender:UIButton){
-        let data = ["iOSKey": "iOSValue"]
-        bridge.call(handlerName: "AsyncCall", data: data) { responseData in
-            guard let res = responseData else {
-                print("Javascript console.log give native is nil!")
-                return
-            }
-            print(res)
-        }
-    }
-```
-4) In javascript file or typescript and html file like :
-	
-```javascript
-<script>
-    console.log("1111111111111");
-    const bridge = window.WebViewJavascriptBridge;
-    // JS tries to call the native method to judge whether it has been loaded successfully and let itself know whether its user is in android app or IOS app
-    bridge.callHandler('DeviceLoadJavascriptSuccess', {key: 'JSValue'}, function(response) {
-        let result = response.result
-        if (result === "iOS") {
-        console.log("Javascript was loaded by IOS and successfully loaded.");
-        window.iOSLoadJSSuccess = true;
-        } else if (result === "Android") {
-        console.log("Javascript was loaded by Android and successfully loaded.");
-        window.AndroidLoadJSSuccess = true;
-       }
-    });
-    // JS register method is called by native
-    bridge.registerHandler('GetToken', function(data, responseCallback) {
-        console.log(data);
-        let result = {token: "I am javascript's token"}
-        //JS gets the data and returns it to the native
-        responseCallback(result)
-    });
-    
-    bridge.registerHandler('AsyncCall', function(data, responseCallback) {
-        console.log(data);
-        //Call await function must with  (async () => {})();
-        (async () => {
-            const callback = await generatorLogNumber(1);
-            let result = {token: callback};
-            responseCallback(result);
-        })();
-    });
 
-    function generatorLogNumber(n){
-        return new Promise(res => {
-            setTimeout(() => {
-            res("Javascript async/await callback Ok");
-              }, 1000);
-        });
-     }
-</script>
+If you integrate the source files manually, skip `import SDBridgeSwift`.
+
+### Native calls JavaScript
+
+`call(handlerName:data:callback:)` works for both sync and async JS handlers. The callback is invoked when JS calls `responseCallback`.
+
+```swift
+bridge?.call(handlerName: "GetToken", data: ["iOSKey": "iOSValue"]) { responseData in
+    guard let responseData else {
+        print("JS response is nil")
+        return
+    }
+    print(responseData)
+}
+
+bridge?.call(handlerName: "AsyncCall", data: ["iOSKey": "iOSValue"]) { responseData in
+    print(responseData ?? "JS response is nil")
+}
 ```
+
+### JavaScript
+
+The bridge script is injected automatically. Use `window.WebViewJavascriptBridge` after the page starts.
+
+```javascript
+const bridge = window.WebViewJavascriptBridge;
+
+bridge.callHandler("DeviceLoadJavascriptSuccess", { key: "JSValue" }, function (response) {
+    if (response.result === "iOS") {
+        console.log("Javascript was loaded by iOS.");
+    } else if (response.result === "macOS") {
+        console.log("Javascript was loaded by macOS.");
+    }
+});
+
+bridge.registerHandler("GetToken", function (data, responseCallback) {
+    console.log(data);
+    responseCallback({ token: "I am javascript's token" });
+});
+
+bridge.registerHandler("AsyncCall", function (data, responseCallback) {
+    console.log(data);
+    (async () => {
+        const result = await Promise.resolve("Javascript async/await callback Ok");
+        responseCallback({ token: result });
+    })();
+});
+```
+
+### Notes
+
+- `isHookConsole` defaults to `true`. Set it to `false` if you do not need JS logs on native.
+- `injectionTime` defaults to `.atDocumentStart`.
+- Create the bridge before `load` / `loadFileURL`, otherwise the injected scripts will miss the current page.
+- For local HTML, prefer `loadFileURL(_:allowingReadAccessTo:)`.
+- Call `bridge.reset()` when you need to clear registered handlers and pending callbacks, for example before loading a new page that should start clean.
 
 # History version update ?
 [v1.1.2](https://github.com/SDBridge/SDBridgeSwift/releases/tag/1.1.2)
