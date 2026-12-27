@@ -29,13 +29,13 @@ public class WebViewJavascriptBridge: NSObject {
     private weak var webView: WKWebView?
     private var base: WebViewJavascriptBridgeBase!
     public var consolePipeClosure: ConsolePipeClosure?
-    public init(webView: WKWebView, _ otherJSCode: String = "",isHookConsole: Bool = true, injectionTime: WKUserScriptInjectionTime = .atDocumentStart) {
+    public init(webView: WKWebView,isHookConsole: Bool = true, injectionTime: WKUserScriptInjectionTime = .atDocumentStart) {
         super.init()
         self.webView = webView
         base = WebViewJavascriptBridgeBase()
         base.delegate = self
         addScriptMessageHandlers()
-        injectJavascriptFile(otherJSCode, isHookConsole: isHookConsole,injectionTime: injectionTime)
+        injectJavascriptFile(isHookConsole: isHookConsole,injectionTime: injectionTime)
     }
 
     deinit {
@@ -61,16 +61,12 @@ public class WebViewJavascriptBridge: NSObject {
         base.send(handlerName: handlerName, data: data, callback: callback)
     }
 
-    private func injectJavascriptFile(_ otherJSCode: String = "", isHookConsole: Bool ,injectionTime: WKUserScriptInjectionTime = .atDocumentStart) {
+    private func injectJavascriptFile(isHookConsole: Bool ,injectionTime: WKUserScriptInjectionTime ) {
         let bridgeJS = JavascriptCode.bridge()
         let hookConsoleJS = isHookConsole ? JavascriptCode.hookConsole() : ""
         let finalJS =  "\(bridgeJS)" + "\(hookConsoleJS)"
         let userScript = WKUserScript(source: finalJS, injectionTime: injectionTime, forMainFrameOnly: true)
         webView?.configuration.userContentController.addUserScript(userScript)
-        if !otherJSCode.isEmpty {
-            let otherScript = WKUserScript(source: otherJSCode, injectionTime: .atDocumentStart, forMainFrameOnly: true)
-            webView?.configuration.userContentController.addUserScript(otherScript)
-        }
     }
 
     private func addScriptMessageHandlers() {

@@ -53,7 +53,7 @@ class WebViewController: UIViewController {
         #if !DEBUG
         hook = false
         #endif
-        bridge = WebViewJavascriptBridge(webView: webView,isHookConsole: hook)
+        bridge = WebViewJavascriptBridge(webView: webView,isHookConsole: hook,injectionTime: .atDocumentStart)
         
         // This can get javascript console.log
         bridge.consolePipeClosure = { water in
