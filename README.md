@@ -2,8 +2,9 @@
 ![language](https://img.shields.io/badge/Language-Swift-green)
 ![language](https://img.shields.io/badge/support-Javascript/Async/Await-green)
 [![Support](https://img.shields.io/badge/support-iOS%2015%2B%20-FB7DEC.svg?style=flat)](https://www.apple.com/nl/ios/)&nbsp;
-[![CocoaPods](https://img.shields.io/badge/pod-v1.0.5-green)](http://cocoapods.org/pods/SDBridgeSwift)
-[![CocoaPods](https://img.shields.io/badge/support-SwiftPackageManagr-green)](https://www.swift.org/getting-started/#using-the-package-manager)
+[![Support](https://img.shields.io/badge/support-macOS%2010.15%2B-FB7DEC.svg?style=flat)](https://www.apple.com/macos/)&nbsp;
+[![SPM](https://img.shields.io/badge/SPM-v1.1.2-green)](https://github.com/SDBridge/SDBridgeSwift)
+[![Swift Package Manager](https://img.shields.io/badge/support-SwiftPackageManager-green)](https://www.swift.org/getting-started/#using-the-package-manager)
 
 [SDBridgeOC](https://github.com/SDBridge/SDBridgeOC) is [here](https://github.com/SDBridge/SDBridgeOC).
 
@@ -16,25 +17,20 @@ If your h5 partner confused about how to deal with iOS and Android.
 
 
 
-### Installation with CocoaPods 
-Add this to your [podfile](https://guides.cocoapods.org/using/getting-started.html) and run `pod install` to install:
-
-```ruby
-pod 'SDBridgeSwift', '~> 1.1.0'
-```
-If you can't find the last version, maybe you need to update local pod repo.
-```ruby
-pod repo update
-```
-
 ### Swift Package Manager
 The Swift Package Manager is a tool for automating the distribution of Swift code and is integrated into the swift compiler.
 
 Once you have your Swift package set up, adding SDBridgeSwift as a dependency is as easy as adding it to the dependencies value of your Package.swift.
-```ruby
+```swift
 dependencies: [
-    .package(url: "https://github.com/SDBridge/SDBridgeSwift", .upToNextMajor(from: "1.1.0"))
+    .package(url: "https://github.com/SDBridge/SDBridgeSwift", .upToNextMajor(from: "1.1.2"))
 ]
+```
+
+In Xcode, you can also add the package with **File → Add Package Dependencies…** and use:
+
+```text
+https://github.com/SDBridge/SDBridgeSwift
 ```
 
 ### Manual installation
@@ -54,16 +50,11 @@ func setupView() {
         title = "WebViewController"
         view.backgroundColor = .white
         view.addSubview(webView)
-        bridge = WebViewJavascriptBridge(webView: webView)
+        bridge = WebViewJavascriptBridge(webView: webView, isHookConsole: true)
         
-        // This can get javascript console.log
-        bridge.consolePipeClosure = { water in
-            guard let jsConsoleLog = water else {
-                print("Javascript console.log give native is nil!")
-                return
-            }
-            print("Next line is Javascript console.log----->>>>>>>")
-            print(jsConsoleLog)
+        // This can get javascript console.log / info / warn / error
+        bridge.consolePipeClosure = { level, message in
+            print("[\(level)] \(message)")
         }
         // This register for javascript call
         bridge.register(handlerName: "DeviceLoadJavascriptSuccess") { (parameters, callback) in
@@ -155,6 +146,16 @@ func setupView() {
 ```
 
 # History version update ?
+[v1.1.2](https://github.com/SDBridge/SDBridgeSwift/releases/tag/1.1.2)
+
+1. Support macOS 10.15+.
+2. Minimum iOS version is 15.
+3. Hook `console.log` / `info` / `warn` / `error`, and pass `level` with each log.
+4. One `console.xxx(...)` call sends one native message.
+5. `consolePipeClosure` is now `(_ level: String, _ message: String) -> Void`.
+6. When `isHookConsole` is `false`, the console script and handler are not registered.
+7. Console hook is injected into all frames. Bridge script stays main-frame only.
+
 [v1.0.4](https://github.com/SDBridge/SDBridgeSwift)
 
 1.Swift can get console.log [Multi parameter](https://github.com/SDBridge/SDBridgeSwift/blob/main/WebViewJavascriptBridge/JavascriptCode.swift#L74).
