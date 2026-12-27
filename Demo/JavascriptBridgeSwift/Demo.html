@@ -214,6 +214,10 @@
                        console.log("Javascript was loaded by IOS and successfully loaded.");
                        document.getElementById("SDBridge").innerText = "Javascript was loaded by IOS and successfully loaded.";
                        window.iOSLoadJSSuccess = true;
+                   } else if (result === "macOS") {
+                       console.log("Javascript was loaded by macOS and successfully loaded.");
+                       document.getElementById("SDBridge").innerText = "Javascript was loaded by macOS and successfully loaded.";
+                       window.macOSLoadJSSuccess = true;
                    } else if (result === "Android") {
                        console.log("Javascript was loaded by Android and successfully loaded.");
                        document.getElementById("SDBridge").innerText = "Javascript was loaded by Android and successfully loaded.";

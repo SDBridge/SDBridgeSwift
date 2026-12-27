@@ -1,7 +1,7 @@
 ![](Resource/SDBridgeSwift.png)
 ![language](https://img.shields.io/badge/Language-Swift-green)
 ![language](https://img.shields.io/badge/support-Javascript/Async/Await-green)
-[![Support](https://img.shields.io/badge/support-iOS%209%2B%20-FB7DEC.svg?style=flat)](https://www.apple.com/nl/ios/)&nbsp;
+[![Support](https://img.shields.io/badge/support-iOS%2015%2B%20-FB7DEC.svg?style=flat)](https://www.apple.com/nl/ios/)&nbsp;
 [![CocoaPods](https://img.shields.io/badge/pod-v1.0.5-green)](http://cocoapods.org/pods/SDBridgeSwift)
 [![CocoaPods](https://img.shields.io/badge/support-SwiftPackageManagr-green)](https://www.swift.org/getting-started/#using-the-package-manager)
 

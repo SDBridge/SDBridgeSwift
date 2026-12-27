@@ -93,7 +93,7 @@ class WebViewController: UIViewController {
         print(res)
     }
     
-    deinit {
+    deinit { 
         print("\(type(of: self)) release")
     }
 }

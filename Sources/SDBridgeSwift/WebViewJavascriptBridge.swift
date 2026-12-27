@@ -23,19 +23,21 @@ enum PipeType: String {
     case console
 }
 
-public typealias ConsolePipeClosure = (Any?) -> Void
+public typealias ConsolePipeClosure = (_ level: String, _ message: String) -> Void
 
 public class WebViewJavascriptBridge: NSObject {
     private weak var webView: WKWebView?
     private var base: WebViewJavascriptBridgeBase!
+    private var isHookConsole: Bool
     public var consolePipeClosure: ConsolePipeClosure?
-    public init(webView: WKWebView, _ otherJSCode: String = "",isHookConsole: Bool = true, injectionTime: WKUserScriptInjectionTime = .atDocumentStart) {
+    public init(webView: WKWebView,isHookConsole: Bool = true, injectionTime: WKUserScriptInjectionTime = .atDocumentStart) {
+        self.isHookConsole = isHookConsole
         super.init()
         self.webView = webView
         base = WebViewJavascriptBridgeBase()
         base.delegate = self
         addScriptMessageHandlers()
-        injectJavascriptFile(otherJSCode, isHookConsole: isHookConsole,injectionTime: injectionTime)
+        injectJavascriptFile(isHookConsole: isHookConsole,injectionTime: injectionTime)
     }
 
     deinit {
@@ -50,50 +52,60 @@ public class WebViewJavascriptBridge: NSObject {
     }
 
     public func register(handlerName: String, handler: @escaping WebViewJavascriptBridgeBase.Handler) {
-        base.messageHandlers[handlerName] = handler
+        base.register(handlerName: handlerName, handler: handler)
     }
 
     public func remove(handlerName: String) -> WebViewJavascriptBridgeBase.Handler? {
-        return base.messageHandlers.removeValue(forKey: handlerName)
+        return base.remove(handlerName: handlerName)
     }
 
     public func call(handlerName: String, data: Any? = nil, callback: WebViewJavascriptBridgeBase.Callback? = nil) {
         base.send(handlerName: handlerName, data: data, callback: callback)
     }
 
-    private func injectJavascriptFile(_ otherJSCode: String = "", isHookConsole: Bool ,injectionTime: WKUserScriptInjectionTime = .atDocumentStart) {
-        let bridgeJS = JavascriptCode.bridge()
-        let hookConsoleJS = isHookConsole ? JavascriptCode.hookConsole() : ""
-        let finalJS =  "\(bridgeJS)" + "\(hookConsoleJS)"
-        let userScript = WKUserScript(source: finalJS, injectionTime: injectionTime, forMainFrameOnly: true)
-        webView?.configuration.userContentController.addUserScript(userScript)
-        if !otherJSCode.isEmpty {
-            let otherScript = WKUserScript(source: otherJSCode, injectionTime: .atDocumentStart, forMainFrameOnly: true)
-            webView?.configuration.userContentController.addUserScript(otherScript)
+    private func injectJavascriptFile(isHookConsole: Bool ,injectionTime: WKUserScriptInjectionTime ) {
+        let bridgeScript = WKUserScript(source: JavascriptCode.bridge(), injectionTime: injectionTime, forMainFrameOnly: true)
+        webView?.configuration.userContentController.addUserScript(bridgeScript)
+        if isHookConsole {
+            let hookConsoleScript = WKUserScript(source: JavascriptCode.hookConsole(), injectionTime: injectionTime, forMainFrameOnly: false)
+            webView?.configuration.userContentController.addUserScript(hookConsoleScript)
         }
     }
 
     private func addScriptMessageHandlers() {
         webView?.configuration.userContentController.add(LeakAvoider(delegate: self), name: PipeType.normal.rawValue)
-        webView?.configuration.userContentController.add(LeakAvoider(delegate: self), name: PipeType.console.rawValue)
+        if isHookConsole {
+            webView?.configuration.userContentController.add(LeakAvoider(delegate: self), name: PipeType.console.rawValue)
+        }
     }
 
     private func removeScriptMessageHandlers() {
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: PipeType.normal.rawValue)
-        webView?.configuration.userContentController.removeScriptMessageHandler(forName: PipeType.console.rawValue)
+        if isHookConsole {
+            webView?.configuration.userContentController.removeScriptMessageHandler(forName: PipeType.console.rawValue)
+        }
     }
 }
 
 extension WebViewJavascriptBridge: WebViewJavascriptBridgeBaseDelegate {
     func evaluateJavascript(javascript: String, completion: CompletionHandler) {
-        webView?.evaluateJavaScript(javascript, completionHandler: completion)
+        guard let webView = webView else {
+            completion?(nil, NSError(domain: "WebViewJavascriptBridge", code: -1, userInfo: [NSLocalizedDescriptionKey: "WKWebView is nil"]))
+            return
+        }
+        webView.evaluateJavaScript(javascript, completionHandler: completion)
     }
 }
 
 extension WebViewJavascriptBridge: WKScriptMessageHandler {
     public func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         if message.name == PipeType.console.rawValue {
-            consolePipeClosure?(message.body)
+            guard let payload = message.body as? [String: Any],
+                  let level = payload["level"] as? String,
+                  let logMessage = payload["message"] as? String else {
+                return
+            }
+            consolePipeClosure?(level, logMessage)
         } else if message.name == PipeType.normal.rawValue {
             let body = message.body as? String
             guard let resultStr = body else { return }
