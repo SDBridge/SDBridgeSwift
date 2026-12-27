@@ -52,11 +52,11 @@ public class WebViewJavascriptBridge: NSObject {
     }
 
     public func register(handlerName: String, handler: @escaping WebViewJavascriptBridgeBase.Handler) {
-        base.messageHandlers[handlerName] = handler
+        base.register(handlerName: handlerName, handler: handler)
     }
 
     public func remove(handlerName: String) -> WebViewJavascriptBridgeBase.Handler? {
-        return base.messageHandlers.removeValue(forKey: handlerName)
+        return base.remove(handlerName: handlerName)
     }
 
     public func call(handlerName: String, data: Any? = nil, callback: WebViewJavascriptBridgeBase.Callback? = nil) {

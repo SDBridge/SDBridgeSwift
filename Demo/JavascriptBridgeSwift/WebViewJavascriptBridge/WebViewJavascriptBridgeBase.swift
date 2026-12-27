@@ -37,79 +37,94 @@ public class WebViewJavascriptBridgeBase: NSObject {
     var messageHandlers = [String: Handler]()
     var uniqueId = 0
     func reset() {
-        responseCallbacks = [String: Callback]()
-        uniqueId = 0
+        performOnMainSync {
+            self.responseCallbacks = [String: Callback]()
+            self.uniqueId = 0
+        }
+    }
+
+    func register(handlerName: String, handler: @escaping Handler) {
+        performOnMainSync {
+            self.messageHandlers[handlerName] = handler
+        }
+    }
+
+    func remove(handlerName: String) -> Handler? {
+        var removed: Handler?
+        performOnMainSync {
+            removed = self.messageHandlers.removeValue(forKey: handlerName)
+        }
+        return removed
     }
 
     func send(handlerName: String, data: Any?, callback: Callback?) {
-        var message = [String: Any]()
-        message["handlerName"] = handlerName
-        if data != nil {
-            message["data"] = data
-        }
-        var callbackID: String?
-        if callback != nil {
-            uniqueId += 1
-            let id = "objc_cb_\(uniqueId)"
-            callbackID = id
-            responseCallbacks[id] = callback
-            message["callbackId"] = id
-        }
-        if !dispatch(message: message), let callbackID = callbackID {
-            responseCallbacks.removeValue(forKey: callbackID)
+        performOnMainSync {
+            var message = [String: Any]()
+            message["handlerName"] = handlerName
+            if data != nil {
+                message["data"] = data
+            }
+            var callbackID: String?
+            if callback != nil {
+                self.uniqueId += 1
+                let id = "objc_cb_\(self.uniqueId)"
+                callbackID = id
+                self.responseCallbacks[id] = callback
+                message["callbackId"] = id
+            }
+            if !self.dispatch(message: message), let callbackID = callbackID {
+                let failedCallback = self.responseCallbacks.removeValue(forKey: callbackID)
+                failedCallback?(nil)
+            }
         }
     }
 
     func flush(messageQueueString: String) {
-        guard let message = deserialize(messageJSON: messageQueueString) else {
-            return
-        }
-        if let responseID = message["responseId"] as? String {
-            guard let callback = responseCallbacks[responseID] else { return }
-            callback(message["responseData"])
-            responseCallbacks.removeValue(forKey: responseID)
-        } else {
-            var callback: Callback?
-            if let callbackID = message["callbackId"] {
-                callback = { [weak self] (_ responseData: Any?) in
-                    let msg = ["responseId": callbackID, "responseData": responseData ?? NSNull()] as Message
-                    self?.dispatch(message: msg)
-                }
-            } else {
-                callback = { (_: Any?) in
-                    // no logic
-                    print("no logic")
-                }
-            }
-            guard let handlerName = message["handlerName"] as? String else { return }
-            guard let handler = messageHandlers[handlerName] else {
-                print("NoHandlerException, No handler for message from JS: \(message)")
+        performOnMainSync {
+            guard let message = self.deserialize(messageJSON: messageQueueString) else {
                 return
             }
-            handler(message["data"] as? [String: Any], callback)
+            if let responseID = message["responseId"] as? String {
+                guard let callback = self.responseCallbacks[responseID] else { return }
+                callback(message["responseData"])
+                self.responseCallbacks.removeValue(forKey: responseID)
+            } else {
+                var callback: Callback?
+                if let callbackID = message["callbackId"] as? String {
+                    callback = { [weak self] (_ responseData: Any?) in
+                        let msg = ["responseId": callbackID, "responseData": responseData ?? NSNull()] as Message
+                        self?.dispatch(message: msg)
+                    }
+                }
+                guard let handlerName = message["handlerName"] as? String else { return }
+                guard let handler = self.messageHandlers[handlerName] else {
+                    print("NoHandlerException, No handler for message from JS: \(message)")
+                    callback?(NSNull())
+                    return
+                }
+                if let data = message["data"], !(data is [String: Any]) {
+                    print("Invalid handler data type for \(handlerName): \(type(of: data))")
+                }
+                handler(message["data"] as? [String: Any], callback)
+            }
         }
     }
 
     @discardableResult
     private func dispatch(message: Message) -> Bool {
-        guard var messageJSON = serialize(message: message, pretty: false) else { return false }
+        guard let messageJSON = serialize(message: message, pretty: false),
+              let messageLiteral = javaScriptStringLiteral(messageJSON) else {
+            return false
+        }
 
-        messageJSON = messageJSON.replacingOccurrences(of: "\\", with: "\\\\")
-        messageJSON = messageJSON.replacingOccurrences(of: "\"", with: "\\\"")
-        messageJSON = messageJSON.replacingOccurrences(of: "\'", with: "\\\'")
-        messageJSON = messageJSON.replacingOccurrences(of: "\n", with: "\\n")
-        messageJSON = messageJSON.replacingOccurrences(of: "\r", with: "\\r")
-        messageJSON = messageJSON.replacingOccurrences(of: "\u{000C}", with: "\\f")
-        messageJSON = messageJSON.replacingOccurrences(of: "\u{2028}", with: "\\u2028")
-        messageJSON = messageJSON.replacingOccurrences(of: "\u{2029}", with: "\\u2029")
-
-        let javascriptCommand = "WebViewJavascriptBridge.handleMessageFromNative('\(messageJSON)');"
+        let javascriptCommand = "WebViewJavascriptBridge.handleMessageFromNative(\(messageLiteral));"
         let callbackID = message["callbackId"] as? String
         let completion: WebViewJavascriptBridgeBaseDelegate.CompletionHandler = { [weak self] _, error in
             guard let error = error else { return }
             print("evaluateJavaScript failed: \(error)")
             if let callbackID = callbackID {
-                self?.responseCallbacks.removeValue(forKey: callbackID)
+                let failedCallback = self?.responseCallbacks.removeValue(forKey: callbackID)
+                failedCallback?(nil)
             }
         }
         if Thread.current.isMainThread {
@@ -120,6 +135,14 @@ public class WebViewJavascriptBridgeBase: NSObject {
             }
         }
         return true
+    }
+
+    private func performOnMainSync(_ work: () -> Void) {
+        if Thread.current.isMainThread {
+            work()
+        } else {
+            DispatchQueue.main.sync(execute: work)
+        }
     }
 
     // MARK: - JSON
@@ -133,6 +156,18 @@ public class WebViewJavascriptBridgeBase: NSObject {
             print(error)
         }
         return result
+    }
+
+    private func javaScriptStringLiteral(_ string: String) -> String? {
+        guard let data = try? JSONSerialization.data(withJSONObject: [string], options: []),
+              let encodedArray = String(data: data, encoding: .utf8),
+              encodedArray.count >= 2 else {
+            return nil
+        }
+        var literal = String(encodedArray.dropFirst().dropLast())
+        literal = literal.replacingOccurrences(of: "\u{2028}", with: "\\u2028")
+        literal = literal.replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+        return literal
     }
 
     private func deserialize(messageJSON: String) -> Message? {
