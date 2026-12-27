@@ -10,11 +10,9 @@ import WebKit
 let KScreenWidth = UIScreen.main.bounds.size.width
 let KScreenHeight = UIScreen.main.bounds.size.height
 class WebViewController: UIViewController {
-    var bridge: WebViewJavascriptBridge!
+    private var bridge: WebViewJavascriptBridge?
     lazy var webView: WKWebView = {
         let webView = WKWebView.init(frame: CGRect(x: 0, y: 0, width: KScreenWidth, height: KScreenHeight ), configuration: WKWebViewConfiguration())
-        // Allow cross domain
-        webView.configuration.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
         webView.navigationDelegate = self
         webView.backgroundColor = .white
         webView.isOpaque = false
@@ -49,20 +47,17 @@ class WebViewController: UIViewController {
         title = "WebViewController"
         view.backgroundColor = .white
         view.addSubview(webView)
-        var hook = true
-        #if !DEBUG
-        hook = false
+        #if DEBUG
+        let hookConsole = true
+        #else
+        let hookConsole = false
         #endif
-        bridge = WebViewJavascriptBridge(webView: webView,isHookConsole: hook,injectionTime: .atDocumentStart)
+        let bridge = WebViewJavascriptBridge(webView: webView, isHookConsole: hookConsole)
+        self.bridge = bridge
         
-        // This can get javascript console.log
-        bridge.consolePipeClosure = { water in
-            guard let jsConsoleLog = water else {
-                print("Javascript console.log give native is nil!")
-                return
-            }
-//            print("Next line is Javascript console.log----->>>>>>>")
-            print(jsConsoleLog)
+        // This can get javascript console.log / info / warn / error
+        bridge.consolePipeClosure = { level, message in
+            print("[\(level)] \(message)")
         }
         // This register for javascript call
         bridge.register(handlerName: "DeviceLoadJavascriptSuccess") { (parameters, callback) in
@@ -70,39 +65,32 @@ class WebViewController: UIViewController {
             callback?(data)
         }
         
-        // index.html use SDBridge.js. This js file was create by webpack.
-//        let fileURL = URL.init(fileURLWithPath: Bundle.main.path(forResource: "index", ofType: "html")!)
-
-        let fileURL = URL.init(fileURLWithPath: Bundle.main.path(forResource: "Demo", ofType: "html")!)
-
-        let request = URLRequest.init(url: fileURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15.0)
-        webView.navigationDelegate = self;
-        // Loading html in local ，This way maybe meet cross domain. So You should not forget to set
-        // webView.configuration.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
-        // If you loading remote web server,That can be ignored.
-        webView.load(request)
+        guard let fileURL = Bundle.main.url(forResource: "Demo", withExtension: "html") else {
+            print("Demo.html not found")
+            return
+        }
+        webView.loadFileURL(fileURL, allowingReadAccessTo: fileURL.deletingLastPathComponent())
         view.addSubview(callJavascriptBtn)
         view.addSubview(callJSAsyncBtn)
     }
     @objc func callSyncFunction(_ sender:UIButton){
         let data = ["iOSKey00": "iOSValue00"]
-        bridge.call(handlerName: "GetToken", data: data) { responseData in
-            guard let res = responseData else {
-                print("Javascript console.log give native is nil!")
-                return
-            }
-            print(res)
+        bridge?.call(handlerName: "GetToken", data: data) { [weak self] responseData in
+            self?.printJSResponse(responseData)
         }
     }
     @objc func callJSAsyncFunction(_ sender:UIButton){
         let data = ["iOSKey01": "iOSValue01"]
-        bridge.call(handlerName: "AsyncCall", data: data) { responseData in
-            guard let res = responseData else {
-                print("Javascript console.log give native is nil!")
-                return
-            }
-            print(res)
+        bridge?.call(handlerName: "AsyncCall", data: data) { [weak self] responseData in
+            self?.printJSResponse(responseData)
         }
+    }
+    private func printJSResponse(_ responseData: Any?) {
+        guard let res = responseData else {
+            print("JS response is nil")
+            return
+        }
+        print(res)
     }
     
     deinit {
@@ -110,12 +98,6 @@ class WebViewController: UIViewController {
     }
 }
 extension WebViewController: WKNavigationDelegate {
-    func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-        if challenge.protectionSpace.authenticationMethod  ==  NSURLAuthenticationMethodServerTrust {
-            let card = URLCredential.init(trust: challenge.protectionSpace.serverTrust!)
-            completionHandler(.useCredential,card)
-        }
-    }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         print("didFail---->")
         print(error)

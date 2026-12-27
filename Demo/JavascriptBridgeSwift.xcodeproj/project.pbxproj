@@ -15,6 +15,7 @@
 		4B23EBE027E9A949003F6F60 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 4B23EBDE27E9A949003F6F60 /* LaunchScreen.storyboard */; };
 		4B23EBF127E9AB5B003F6F60 /* WebViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B23EBF027E9AB5B003F6F60 /* WebViewController.swift */; };
 		4B23EBF327E9AF14003F6F60 /* Demo.html in Resources */ = {isa = PBXBuildFile; fileRef = 4B23EBF227E9AF14003F6F60 /* Demo.html */; };
+		A1C0FFEE2E9AF14003F6F60 /* iframe-console.html in Resources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE2E9AF14003F6F61 /* iframe-console.html */; };
 		EF35D15C28369823007848B4 /* SDBridge.js in Resources */ = {isa = PBXBuildFile; fileRef = EF35D15B28369823007848B4 /* SDBridge.js */; };
 		EF35D15E28369828007848B4 /* index.html in Resources */ = {isa = PBXBuildFile; fileRef = EF35D15D28369828007848B4 /* index.html */; };
 		EFE5D61528E2D0A6002A3F65 /* WebViewJavascriptBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE5D61228E2D0A6002A3F65 /* WebViewJavascriptBridge.swift */; };
@@ -33,6 +34,7 @@
 		4B23EBE127E9A949003F6F60 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		4B23EBF027E9AB5B003F6F60 /* WebViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebViewController.swift; sourceTree = "<group>"; };
 		4B23EBF227E9AF14003F6F60 /* Demo.html */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.html; path = Demo.html; sourceTree = "<group>"; };
+		A1C0FFEE2E9AF14003F6F61 /* iframe-console.html */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.html; path = "iframe-console.html"; sourceTree = "<group>"; };
 		EF35D15B28369823007848B4 /* SDBridge.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = SDBridge.js; sourceTree = "<group>"; };
 		EF35D15D28369828007848B4 /* index.html */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.html; path = index.html; sourceTree = "<group>"; };
 		EFE5D61228E2D0A6002A3F65 /* WebViewJavascriptBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WebViewJavascriptBridge.swift; sourceTree = "<group>"; };
@@ -76,6 +78,7 @@
 				4B23EBD727E9A948003F6F60 /* ViewController.swift */,
 				4B23EBF027E9AB5B003F6F60 /* WebViewController.swift */,
 				4B23EBF227E9AF14003F6F60 /* Demo.html */,
+				A1C0FFEE2E9AF14003F6F61 /* iframe-console.html */,
 				EF35D15B28369823007848B4 /* SDBridge.js */,
 				EF35D15D28369828007848B4 /* index.html */,
 				4B23EBD927E9A948003F6F60 /* Main.storyboard */,
@@ -160,6 +163,7 @@
 				EF35D15E28369828007848B4 /* index.html in Resources */,
 				4B23EBDB27E9A948003F6F60 /* Main.storyboard in Resources */,
 				4B23EBF327E9AF14003F6F60 /* Demo.html in Resources */,
+				A1C0FFEE2E9AF14003F6F60 /* iframe-console.html in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

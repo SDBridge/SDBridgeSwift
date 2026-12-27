@@ -5,6 +5,7 @@
             <title>Title</title>
     </head>
     <div id="SDBridge"> web content </div>
+    <iframe id="console-frame" src="iframe-console.html"></iframe>
     <script>
            console.log("Javascript: Hello World.");
            
@@ -192,6 +193,17 @@
            console.log("NaN:", NaN);
            
            console.log("========== console.log 拦截功能测试完成 ==========");
+
+           // ========== 测试 console level ==========
+           console.log("========== 开始测试 console level ==========");
+           console.log("这是一条 log");
+           console.info("这是一条 info");
+           console.warn("这是一条 warn");
+           console.error("这是一条 error");
+           console.info("info 多参数:", { code: 1 }, ["a", "b"]);
+           console.warn("warn 对象:", { reason: "slow request" });
+           console.error("error 对象:", new Error("demo error"));
+           console.log("========== console level 测试完成 ==========");
            // ========== 测试结束 ==========
            
            const bridge = window.WebViewJavascriptBridge;

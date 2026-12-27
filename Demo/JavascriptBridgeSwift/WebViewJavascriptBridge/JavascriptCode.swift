@@ -73,7 +73,6 @@ struct JavascriptCode {
         let hookConsole = """
            ;(function(window) {
               if(window.hookConsole){
-                  console.log("hook Console have already finished.");
                   return ;
               }
               // 序列化对象为字符串，处理各种类型和循环引用
@@ -242,51 +241,68 @@ struct JavascriptCode {
                   }
               };
               
-              // 保存原始的console.log方法
-              const originalConsoleLog = window.console.log.bind(window.console);
+              // 保存原始的 console 方法
+              const consoleLevels = ["log", "info", "warn", "error"];
+              const originalConsole = {};
+              for (let i = 0; i < consoleLevels.length; i++) {
+                  const level = consoleLevels[i];
+                  if (typeof window.console[level] === "function") {
+                      originalConsole[level] = window.console[level].bind(window.console);
+                  }
+              }
+              const originalConsoleLog = originalConsole.log || window.console.log.bind(window.console);
               
               // 发送消息到原生代码的辅助函数
-              let sendToNative = function (message) {
+              let sendToNative = function (level, message) {
                   try {
                       if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.console) {
-                          window.webkit.messageHandlers.console.postMessage(message);
+                          window.webkit.messageHandlers.console.postMessage({
+                              level: level,
+                              message: message
+                          });
                       }
                   } catch (e) {
-                      // 如果发送失败，静默处理，避免影响原有console.log功能
+                      // 如果发送失败，静默处理，避免影响原有console功能
                       originalConsoleLog("[Bridge Error]: Failed to send message to native: " + e.message);
                   }
               };
               
-              console.log("start hook Console.");
-              
-              // 重写console.log
-              window.console.log = function() {
-                  // 先调用原始的console.log，确保原有功能不受影响
-                  originalConsoleLog.apply(window.console, arguments);
-                  
-                  // 尝试将每个参数序列化并发送到原生代码
-                  for (let i = 0; i < arguments.length; i++) {
-                      try {
-                          const obj = arguments[i];
-                          let serialized = serializeObject(obj);
-                          
-                          // 限制消息长度，避免过长消息导致问题
-                          if (serialized.length > 50000) {
-                              serialized = serialized.substring(0, 50000) + "... [truncated]";
-                          }
-                          
-                          sendToNative(serialized);
-                      } catch (e) {
-                          // 如果序列化失败，发送错误信息
-                          sendToNative("[Error serializing console.log argument: " + e.message + "]");
-                      }
+              // 重写 console.log / info / warn / error
+              let hookConsoleMethod = function (level) {
+                  const originalMethod = originalConsole[level];
+                  if (!originalMethod) {
+                      return;
                   }
+                  window.console[level] = function() {
+                      // 先调用原始方法，确保原有功能不受影响
+                      originalMethod.apply(window.console, arguments);
+                      
+                      // 一次调用的所有参数拼成一条消息，再发给原生
+                      const parts = [];
+                      for (let i = 0; i < arguments.length; i++) {
+                          try {
+                              parts.push(serializeObject(arguments[i]));
+                          } catch (e) {
+                              parts.push("[Error serializing console." + level + " argument: " + e.message + "]");
+                          }
+                      }
+                      let serialized = parts.join(" ");
+                      
+                      // 限制消息长度，避免过长消息导致问题
+                      if (serialized.length > 50000) {
+                          serialized = serialized.substring(0, 50000) + "... [truncated]";
+                      }
+                      
+                      sendToNative(level, serialized);
+                  };
               };
+              
+              for (let i = 0; i < consoleLevels.length; i++) {
+                  hookConsoleMethod(consoleLevels[i]);
+              }
               
               // 标记已经hook
               window.hookConsole = 1;
-              
-              console.log("end hook Console.");
           })(window);
         """
         return hookConsole

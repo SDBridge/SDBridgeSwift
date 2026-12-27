@@ -47,13 +47,17 @@ public class WebViewJavascriptBridgeBase: NSObject {
         if data != nil {
             message["data"] = data
         }
+        var callbackID: String?
         if callback != nil {
             uniqueId += 1
-            let callbackID = "objc_cb_\(uniqueId)"
-            responseCallbacks[callbackID] = callback
-            message["callbackId"] = callbackID
+            let id = "objc_cb_\(uniqueId)"
+            callbackID = id
+            responseCallbacks[id] = callback
+            message["callbackId"] = id
         }
-        dispatch(message: message)
+        if !dispatch(message: message), let callbackID = callbackID {
+            responseCallbacks.removeValue(forKey: callbackID)
+        }
     }
 
     func flush(messageQueueString: String) {
@@ -67,9 +71,9 @@ public class WebViewJavascriptBridgeBase: NSObject {
         } else {
             var callback: Callback?
             if let callbackID = message["callbackId"] {
-                callback = { (_ responseData: Any?) in
+                callback = { [weak self] (_ responseData: Any?) in
                     let msg = ["responseId": callbackID, "responseData": responseData ?? NSNull()] as Message
-                    self.dispatch(message: msg)
+                    self?.dispatch(message: msg)
                 }
             } else {
                 callback = { (_: Any?) in
@@ -86,8 +90,9 @@ public class WebViewJavascriptBridgeBase: NSObject {
         }
     }
 
-    private func dispatch(message: Message) {
-        guard var messageJSON = serialize(message: message, pretty: false) else { return }
+    @discardableResult
+    private func dispatch(message: Message) -> Bool {
+        guard var messageJSON = serialize(message: message, pretty: false) else { return false }
 
         messageJSON = messageJSON.replacingOccurrences(of: "\\", with: "\\\\")
         messageJSON = messageJSON.replacingOccurrences(of: "\"", with: "\\\"")
@@ -99,13 +104,22 @@ public class WebViewJavascriptBridgeBase: NSObject {
         messageJSON = messageJSON.replacingOccurrences(of: "\u{2029}", with: "\\u2029")
 
         let javascriptCommand = "WebViewJavascriptBridge.handleMessageFromNative('\(messageJSON)');"
-        if Thread.current.isMainThread {
-            delegate?.evaluateJavascript(javascript: javascriptCommand)
-        } else {
-            DispatchQueue.main.async {
-                self.delegate?.evaluateJavascript(javascript: javascriptCommand)
+        let callbackID = message["callbackId"] as? String
+        let completion: WebViewJavascriptBridgeBaseDelegate.CompletionHandler = { [weak self] _, error in
+            guard let error = error else { return }
+            print("evaluateJavaScript failed: \(error)")
+            if let callbackID = callbackID {
+                self?.responseCallbacks.removeValue(forKey: callbackID)
             }
         }
+        if Thread.current.isMainThread {
+            delegate?.evaluateJavascript(javascript: javascriptCommand, completion: completion)
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                self?.delegate?.evaluateJavascript(javascript: javascriptCommand, completion: completion)
+            }
+        }
+        return true
     }
 
     // MARK: - JSON
@@ -122,13 +136,12 @@ public class WebViewJavascriptBridgeBase: NSObject {
     }
 
     private func deserialize(messageJSON: String) -> Message? {
-        var result = Message()
         guard let data = messageJSON.data(using: .utf8) else { return nil }
         do {
-            result = try JSONSerialization.jsonObject(with: data, options: .allowFragments) as! WebViewJavascriptBridgeBase.Message
+            return try JSONSerialization.jsonObject(with: data, options: .allowFragments) as? Message
         } catch {
             print(error)
+            return nil
         }
-        return result
     }
 }
